@@ -1,122 +1,98 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import "./App.css";
+
+const API_URL = import.meta.env.VITE_API_BASE_URL;
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [status, setStatus] = useState("checking");
+  const [service, setService] = useState(null);
+  const [lastChecked, setLastChecked] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    let timer;
+    let controller;
+
+    async function checkHealth() {
+      controller = new AbortController();
+
+      const timeout = setTimeout(() => {
+        controller.abort();
+      }, 5000);
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/v1/health`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (data.status !== "healthy") {
+          throw new Error("Unhealthy service");
+        }
+
+        if (active) {
+          setStatus("operational");
+          setService(data);
+        }
+      } catch {
+        if (active) {
+          setStatus("unavailable");
+          setService(null);
+        }
+      } finally {
+        clearTimeout(timeout);
+
+        if (active) {
+          setLastChecked(new Date());
+          timer = setTimeout(checkHealth, 10000);
+        }
+      }
+    }
+
+    checkHealth();
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller?.abort();
+    };
+  }, []);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="Cloud Operations Platform" alt="Vite logo" />
+    <main className="dashboard">
+      <p className="label">CLOUD OPERATIONS</p>
+
+      <h1>System Overview</h1>
+
+      <section className="status-card">
+        <h2>Backend API</h2>
+
+        <div className={`status ${status}`}>
+          <span className="status-dot"></span>
+
+          {status === "checking" && "Checking..."}
+          {status === "operational" && "Operational"}
+          {status === "unavailable" && "Unavailable"}
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
+
+        <p>Service: {service?.service ?? "N/A"}</p>
+        <p>Version: {service?.version ?? "N/A"}</p>
+
+        <p>
+          Last checked:{" "}
+          {lastChecked
+            ? lastChecked.toLocaleTimeString()
+            : "Pending"}
+        </p>
       </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </main>
+  );
 }
 
-export default App
+export default App;
