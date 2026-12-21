@@ -28,3 +28,9 @@ crash.log
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Testing and coverage reports
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
